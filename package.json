@@ -1,0 +1,17 @@
+{
+  "name": "mahendra-technician-meet",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Mahendra & Co. Technician Meet QR Invitation & Attendance Management System",
+  "scripts": {
+    "install:all": "npm --prefix backend install && npm --prefix frontend install",
+    "build": "npm --prefix frontend install && npm --prefix frontend run build",
+    "start": "npm --prefix backend start",
+    "dev:backend": "npm --prefix backend run dev",
+    "dev:frontend": "npm --prefix frontend run dev",
+    "test:backend": "npm --prefix backend test"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}
