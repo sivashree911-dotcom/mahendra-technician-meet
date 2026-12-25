@@ -6,13 +6,25 @@ dotenv.config({ path: path.resolve(__dirname, '../../.env') });
 
 const MASTER_TEMPLATE_PATH = path.resolve(__dirname, '../assets/master-invitation.jpg');
 
-// Exact pixel geometry measured from the original 683x1024 master invitation image.
-// Only these two areas are modified on every copy; all other pixels remain identical.
+const TEMPLATE_VERSION = '2026-v2';
+
+// Exact pixel geometry measured from the NEW 680x1024 master invitation image.
+// Only the Name box (erasing placeholder "MR.AYYASAMY") and QR code box are modified;
+// every other pixel of the original uploaded template remains untouched.
 const TEMPLATE_SPEC = {
-  width: 683,
+  version: TEMPLATE_VERSION,
+  width: 680,
   height: 1024,
-  // Name box white interior: strictly clear of the green person icon (ends x=318),
-  // the "பெயர்" green pill (ends y=590), right border (x=658), and bottom border (y=631).
+  // Pure white patch strictly inside the Name box interior to cleanly erase the
+  // sample placeholder text "MR.AYYASAMY" (x: 392..575, y: 600..621) without touching
+  // the green person icon (ends x=317), "பெயர்" pill (ends y=589), rounded corners,
+  // bottom border (starts y=631), or right border (starts x=655).
+  nameErase: {
+    x: 326,
+    y: 593,
+    width: 318,
+    height: 36,
+  },
   nameBox: {
     x: 326,
     y: 593,
@@ -21,17 +33,17 @@ const TEMPLATE_SPEC = {
     color: '#0B5A11',
   },
   // Clean white patch inside the 4 green corner brackets (preserves every bracket pixel).
-  // Brackets: top ends y=653, bottom starts y=793, left ends x=315, right starts x=451.
+  // Brackets: top ends y=653, bottom starts y=793, left ends x=313, right starts x=449.
   qrErase: {
-    x: 317,
+    x: 315,
     y: 655,
-    width: 132,
-    height: 136,
+    width: 133,
+    height: 137,
   },
-  // Unique QR code centered inside the 4 green corner brackets (center: 383, 723).
+  // Unique QR code centered inside the 4 green corner brackets (center: 381.5, 723.5).
   qrCode: {
     size: 122,
-    x: 322,
+    x: 320,
     y: 662,
   },
 };
@@ -63,6 +75,7 @@ const config = {
   corsOrigin: process.env.CORS_ORIGIN || '',
   regIdPrefix: (process.env.REG_ID_PREFIX || 'TECH').trim().toUpperCase(),
   masterTemplatePath: MASTER_TEMPLATE_PATH,
+  templateVersion: TEMPLATE_VERSION,
   templateSpec: TEMPLATE_SPEC,
   eventInfo: EVENT_INFO,
 };

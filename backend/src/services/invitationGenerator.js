@@ -155,15 +155,16 @@ async function renderQrBuffer(qrToken, baseUrl) {
  * master invitation image with ONLY the Name box and QR code area modified.
  */
 async function generateInvitationPng(technician, baseUrl, { useCache = true } = {}) {
-  const cacheKey = `${technician._id || technician.id}|${technician.name}|${technician.qrToken}|${baseUrl}`;
+  const meta = await getTemplateMeta();
+  const cacheKey = `${meta.sha256.slice(0, 12)}|${technician._id || technician.id}|${technician.name}|${technician.qrToken}|${baseUrl}`;
   if (useCache && pngCache.has(cacheKey)) {
     return pngCache.get(cacheKey);
   }
 
-  const { nameBox, qrErase, qrCode } = config.templateSpec;
+  const { nameErase, nameBox, qrErase, qrCode } = config.templateSpec;
   const masterBuf = getMasterTemplateBuffer();
 
-  const [erasePatch, qrBuf, nameRendered] = await Promise.all([
+  const tasks = [
     sharp({
       create: {
         width: qrErase.width,
@@ -176,29 +177,56 @@ async function generateInvitationPng(technician, baseUrl, { useCache = true } = 
       .toBuffer(),
     renderQrBuffer(technician.qrToken, baseUrl),
     renderFittedNameBuffer(technician.name),
-  ]);
+  ];
+
+  if (nameErase) {
+    tasks.push(
+      sharp({
+        create: {
+          width: nameErase.width,
+          height: nameErase.height,
+          channels: 4,
+          background: { r: 255, g: 255, b: 255, alpha: 1 },
+        },
+      })
+        .png()
+        .toBuffer()
+    );
+  }
+
+  const [erasePatch, qrBuf, nameRendered, nameErasePatch] = await Promise.all(tasks);
 
   const nameLeft = Math.round(nameBox.x + (nameBox.width - nameRendered.info.width) / 2);
   const nameTop = Math.round(nameBox.y + (nameBox.height - nameRendered.info.height) / 2);
 
+  const composites = [];
+  if (nameErase && nameErasePatch) {
+    composites.push({
+      input: nameErasePatch,
+      left: nameErase.x,
+      top: nameErase.y,
+    });
+  }
+  composites.push(
+    {
+      input: erasePatch,
+      left: qrErase.x,
+      top: qrErase.y,
+    },
+    {
+      input: qrBuf,
+      left: qrCode.x,
+      top: qrCode.y,
+    },
+    {
+      input: nameRendered.data,
+      left: nameLeft,
+      top: nameTop,
+    }
+  );
+
   const output = await sharp(masterBuf)
-    .composite([
-      {
-        input: erasePatch,
-        left: qrErase.x,
-        top: qrErase.y,
-      },
-      {
-        input: qrBuf,
-        left: qrCode.x,
-        top: qrCode.y,
-      },
-      {
-        input: nameRendered.data,
-        left: nameLeft,
-        top: nameTop,
-      },
-    ])
+    .composite(composites)
     .png({ compressionLevel: 6 })
     .toBuffer();
 
@@ -213,12 +241,16 @@ async function generateInvitationPng(technician, baseUrl, { useCache = true } = 
 }
 
 function clearInvitationCacheForId(id) {
-  const prefix = `${id}|`;
+  const needle = `|${id}|`;
   for (const key of pngCache.keys()) {
-    if (key.startsWith(prefix)) {
+    if (key.includes(needle)) {
       pngCache.delete(key);
     }
   }
+}
+
+function clearAllInvitationCache() {
+  pngCache.clear();
 }
 
 /**
@@ -313,6 +345,7 @@ module.exports = {
   buildQrPayloadUrl,
   generateInvitationPng,
   clearInvitationCacheForId,
+  clearAllInvitationCache,
   streamSingleInvitationPdf,
   streamCombinedInvitationsPdf,
   streamInvitationsZip,

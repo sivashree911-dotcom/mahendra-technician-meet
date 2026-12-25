@@ -32,6 +32,9 @@ export default function InvitationsPage() {
   // Edit dialog
   const [editTech, setEditTech] = useState(null);
   const [editName, setEditName] = useState('');
+  const [editCompany, setEditCompany] = useState('');
+  const [editDesignation, setEditDesignation] = useState('');
+  const [editEmail, setEditEmail] = useState('');
   const [editPhone, setEditPhone] = useState('');
   const [editArea, setEditArea] = useState('');
   const [editSaving, setEditSaving] = useState(false);
@@ -39,9 +42,18 @@ export default function InvitationsPage() {
   // Add single technician dialog
   const [addOpen, setAddOpen] = useState(false);
   const [newName, setNewName] = useState('');
+  const [newCompany, setNewCompany] = useState('');
+  const [newDesignation, setNewDesignation] = useState('');
+  const [newEmail, setNewEmail] = useState('');
   const [newPhone, setNewPhone] = useState('');
   const [newArea, setNewArea] = useState('');
   const [addSaving, setAddSaving] = useState(false);
+
+  // Template preview modal
+  const [templateOpen, setTemplateOpen] = useState(false);
+  const [templateSampleName, setTemplateSampleName] = useState('MR. AYYASAMY');
+  const [templateImgUrl, setTemplateImgUrl] = useState('');
+  const [templateLoading, setTemplateLoading] = useState(false);
 
   // Delete confirmation dialog
   const [deleteTech, setDeleteTech] = useState(null);
@@ -133,9 +145,44 @@ export default function InvitationsPage() {
     }
   };
 
+  const loadTemplateSample = async (nameOverride) => {
+    setTemplateLoading(true);
+    if (templateImgUrl) {
+      URL.revokeObjectURL(templateImgUrl);
+      setTemplateImgUrl('');
+    }
+    try {
+      const sample = (nameOverride !== undefined ? nameOverride : templateSampleName) || 'MR. AYYASAMY';
+      const url = await fetchProtectedImageUrl(
+        `/api/invitations/template/sample?name=${encodeURIComponent(sample)}&v=${Date.now()}`
+      );
+      setTemplateImgUrl(url);
+    } catch (err) {
+      setMessage({ type: 'error', text: err.message || 'Could not load template preview.' });
+    } finally {
+      setTemplateLoading(false);
+    }
+  };
+
+  const openTemplatePreview = () => {
+    setTemplateOpen(true);
+    loadTemplateSample(templateSampleName);
+  };
+
+  const closeTemplatePreview = () => {
+    setTemplateOpen(false);
+    if (templateImgUrl) {
+      URL.revokeObjectURL(templateImgUrl);
+      setTemplateImgUrl('');
+    }
+  };
+
   const openEdit = (tech) => {
     setEditTech(tech);
     setEditName(tech.name);
+    setEditCompany(tech.companyName || '');
+    setEditDesignation(tech.designation || '');
+    setEditEmail(tech.email || '');
     setEditPhone(tech.phone || '');
     setEditArea(tech.area || '');
   };
@@ -148,12 +195,19 @@ export default function InvitationsPage() {
     try {
       await apiRequest(`/api/technicians/${editTech.id}`, {
         method: 'PATCH',
-        body: JSON.stringify({ name: editName, phone: editPhone, area: editArea }),
+        body: JSON.stringify({
+          name: editName,
+          companyName: editCompany,
+          designation: editDesignation,
+          email: editEmail,
+          phone: editPhone,
+          area: editArea,
+        }),
       });
       setEditTech(null);
       setMessage({
         type: 'success',
-        text: 'Updated technician details. Their invitation image will reflect the new name automatically.',
+        text: 'Updated guest details. Their invitation image will reflect changes automatically.',
       });
       await loadTechnicians();
     } catch (err) {
@@ -170,13 +224,23 @@ export default function InvitationsPage() {
     try {
       await apiRequest('/api/technicians', {
         method: 'POST',
-        body: JSON.stringify({ name: newName, phone: newPhone, area: newArea }),
+        body: JSON.stringify({
+          name: newName,
+          companyName: newCompany,
+          designation: newDesignation,
+          email: newEmail,
+          phone: newPhone,
+          area: newArea,
+        }),
       });
       setNewName('');
+      setNewCompany('');
+      setNewDesignation('');
+      setNewEmail('');
       setNewPhone('');
       setNewArea('');
       setAddOpen(false);
-      setMessage({ type: 'success', text: 'Added technician and generated their unique QR invitation.' });
+      setMessage({ type: 'success', text: 'Added guest and generated their unique QR invitation using the new template.' });
       await loadTechnicians();
     } catch (err) {
       setMessage({ type: 'error', text: err.message });
@@ -216,11 +280,19 @@ export default function InvitationsPage() {
         <div className="flex flex-wrap gap-2.5">
           <button
             type="button"
+            onClick={openTemplatePreview}
+            className="inline-flex items-center gap-2 rounded-xl border border-brand-600 bg-brand-50 hover:bg-brand-100 px-3.5 py-2.5 text-sm font-semibold text-brand-800 transition"
+          >
+            <Eye className="h-4 w-4" />
+            Preview Template
+          </button>
+          <button
+            type="button"
             onClick={() => setAddOpen(true)}
             className="inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 px-3.5 py-2.5 text-sm font-semibold text-slate-700 transition"
           >
             <Plus className="h-4 w-4" />
-            Add One
+            Add Guest
           </button>
           <button
             type="button"
@@ -277,7 +349,7 @@ export default function InvitationsPage() {
             type="search"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search by technician name, Reg ID, or area..."
+            placeholder="Search by name, company, Reg ID, email, or phone..."
             aria-label="Search invitations"
             className="w-full rounded-xl border border-slate-300 pl-9 pr-3 py-2 text-sm outline-none focus:border-brand-600 focus:ring-2 focus:ring-brand-200"
           />
@@ -325,9 +397,11 @@ export default function InvitationsPage() {
                     </td>
                     <td className="px-4 py-3 font-semibold text-slate-900">
                       <div>{tech.name}</div>
-                      {(tech.phone || tech.area) && (
+                      {(tech.companyName || tech.designation || tech.phone || tech.email || tech.area) && (
                         <div className="text-xs font-normal text-slate-500">
-                          {[tech.phone, tech.area].filter(Boolean).join(' • ')}
+                          {[tech.companyName, tech.designation, tech.phone, tech.email, tech.area]
+                            .filter(Boolean)
+                            .join(' • ')}
                         </div>
                       )}
                     </td>
@@ -446,17 +520,17 @@ export default function InvitationsPage() {
         </div>
       </ModalDialog>
 
-      {/* Edit Technician Modal */}
+      {/* Edit Guest Modal */}
       <ModalDialog
         open={Boolean(editTech)}
         onClose={() => setEditTech(null)}
         titleId="edit-tech-title"
-        title="Edit Technician Details"
+        title="Edit Guest Details"
       >
         <form onSubmit={handleSaveEdit} className="space-y-4">
           <div>
             <label htmlFor="edit-name" className="block text-sm font-semibold text-slate-700 mb-1">
-              Technician Name
+              Guest Name *
             </label>
             <input
               id="edit-name"
@@ -470,8 +544,32 @@ export default function InvitationsPage() {
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
+              <label htmlFor="edit-company" className="block text-sm font-semibold text-slate-700 mb-1">
+                Company Name
+              </label>
+              <input
+                id="edit-company"
+                type="text"
+                value={editCompany}
+                onChange={(e) => setEditCompany(e.target.value)}
+                className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm outline-none focus:border-brand-600 focus:ring-2 focus:ring-brand-200"
+              />
+            </div>
+            <div>
+              <label htmlFor="edit-designation" className="block text-sm font-semibold text-slate-700 mb-1">
+                Designation
+              </label>
+              <input
+                id="edit-designation"
+                type="text"
+                value={editDesignation}
+                onChange={(e) => setEditDesignation(e.target.value)}
+                className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm outline-none focus:border-brand-600 focus:ring-2 focus:ring-brand-200"
+              />
+            </div>
+            <div>
               <label htmlFor="edit-phone" className="block text-sm font-semibold text-slate-700 mb-1">
-                Phone
+                Mobile / Phone
               </label>
               <input
                 id="edit-phone"
@@ -482,17 +580,29 @@ export default function InvitationsPage() {
               />
             </div>
             <div>
-              <label htmlFor="edit-area" className="block text-sm font-semibold text-slate-700 mb-1">
-                Area
+              <label htmlFor="edit-email" className="block text-sm font-semibold text-slate-700 mb-1">
+                Email
               </label>
               <input
-                id="edit-area"
-                type="text"
-                value={editArea}
-                onChange={(e) => setEditArea(e.target.value)}
+                id="edit-email"
+                type="email"
+                value={editEmail}
+                onChange={(e) => setEditEmail(e.target.value)}
                 className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm outline-none focus:border-brand-600 focus:ring-2 focus:ring-brand-200"
               />
             </div>
+          </div>
+          <div>
+            <label htmlFor="edit-area" className="block text-sm font-semibold text-slate-700 mb-1">
+              Area / City
+            </label>
+            <input
+              id="edit-area"
+              type="text"
+              value={editArea}
+              onChange={(e) => setEditArea(e.target.value)}
+              className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm outline-none focus:border-brand-600 focus:ring-2 focus:ring-brand-200"
+            />
           </div>
           <div className="flex justify-end gap-2 pt-2">
             <button
@@ -513,17 +623,17 @@ export default function InvitationsPage() {
         </form>
       </ModalDialog>
 
-      {/* Add Single Technician Modal */}
+      {/* Add Single Guest Modal */}
       <ModalDialog
         open={addOpen}
         onClose={() => setAddOpen(false)}
         titleId="add-tech-title"
-        title="Add Technician"
+        title="Add New Guest"
       >
         <form onSubmit={handleAddSingle} className="space-y-4">
           <div>
             <label htmlFor="new-name" className="block text-sm font-semibold text-slate-700 mb-1">
-              Technician Name
+              Guest Name *
             </label>
             <input
               id="new-name"
@@ -532,14 +642,38 @@ export default function InvitationsPage() {
               autoFocus
               value={newName}
               onChange={(e) => setNewName(e.target.value)}
-              placeholder="e.g., Rajesh Kumar"
+              placeholder="e.g., MR. AYYASAMY"
               className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm outline-none focus:border-brand-600 focus:ring-2 focus:ring-brand-200"
             />
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
+              <label htmlFor="new-company" className="block text-sm font-semibold text-slate-700 mb-1">
+                Company Name
+              </label>
+              <input
+                id="new-company"
+                type="text"
+                value={newCompany}
+                onChange={(e) => setNewCompany(e.target.value)}
+                className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm outline-none focus:border-brand-600 focus:ring-2 focus:ring-brand-200"
+              />
+            </div>
+            <div>
+              <label htmlFor="new-designation" className="block text-sm font-semibold text-slate-700 mb-1">
+                Designation
+              </label>
+              <input
+                id="new-designation"
+                type="text"
+                value={newDesignation}
+                onChange={(e) => setNewDesignation(e.target.value)}
+                className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm outline-none focus:border-brand-600 focus:ring-2 focus:ring-brand-200"
+              />
+            </div>
+            <div>
               <label htmlFor="new-phone" className="block text-sm font-semibold text-slate-700 mb-1">
-                Phone (optional)
+                Mobile / Phone
               </label>
               <input
                 id="new-phone"
@@ -550,17 +684,29 @@ export default function InvitationsPage() {
               />
             </div>
             <div>
-              <label htmlFor="new-area" className="block text-sm font-semibold text-slate-700 mb-1">
-                Area (optional)
+              <label htmlFor="new-email" className="block text-sm font-semibold text-slate-700 mb-1">
+                Email
               </label>
               <input
-                id="new-area"
-                type="text"
-                value={newArea}
-                onChange={(e) => setNewArea(e.target.value)}
+                id="new-email"
+                type="email"
+                value={newEmail}
+                onChange={(e) => setNewEmail(e.target.value)}
                 className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm outline-none focus:border-brand-600 focus:ring-2 focus:ring-brand-200"
               />
             </div>
+          </div>
+          <div>
+            <label htmlFor="new-area" className="block text-sm font-semibold text-slate-700 mb-1">
+              Area / City
+            </label>
+            <input
+              id="new-area"
+              type="text"
+              value={newArea}
+              onChange={(e) => setNewArea(e.target.value)}
+              className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm outline-none focus:border-brand-600 focus:ring-2 focus:ring-brand-200"
+            />
           </div>
           <div className="flex justify-end gap-2 pt-2">
             <button
@@ -579,6 +725,53 @@ export default function InvitationsPage() {
             </button>
           </div>
         </form>
+      </ModalDialog>
+
+      {/* New Master Template Preview Modal */}
+      <ModalDialog
+        open={templateOpen}
+        onClose={closeTemplatePreview}
+        titleId="template-preview-title"
+        title="New Master Invitation Template Preview"
+        maxWidthClass="max-w-xl"
+      >
+        <div className="space-y-4">
+          <div className="flex gap-2">
+            <input
+              type="text"
+              value={templateSampleName}
+              onChange={(e) => setTemplateSampleName(e.target.value)}
+              placeholder="Try any sample guest name..."
+              aria-label="Sample guest name"
+              className="flex-1 rounded-xl border border-slate-300 px-3 py-2 text-sm outline-none focus:border-brand-600"
+            />
+            <button
+              type="button"
+              disabled={templateLoading}
+              onClick={() => loadTemplateSample(templateSampleName)}
+              className="rounded-xl bg-brand-600 hover:bg-brand-700 disabled:opacity-60 text-white px-4 py-2 text-sm font-semibold"
+            >
+              Render Sample
+            </button>
+          </div>
+          <div className="rounded-xl bg-slate-100 border border-slate-200 flex items-center justify-center min-h-[380px] overflow-hidden p-2">
+            {templateLoading ? (
+              <div className="flex flex-col items-center gap-2 text-slate-500 text-sm">
+                <Loader2 className="h-6 w-6 animate-spin text-brand-600" />
+                Rendering preview from new template...
+              </div>
+            ) : templateImgUrl ? (
+              <img
+                src={templateImgUrl}
+                alt="Preview of new master invitation template"
+                className="max-h-[65vh] w-auto rounded-lg shadow-md"
+              />
+            ) : null}
+          </div>
+          <p className="text-xs text-slate-500 text-center">
+            This template is applied permanently to all existing and upcoming guest invitations.
+          </p>
+        </div>
       </ModalDialog>
 
       {/* Delete Confirmation Modal */}

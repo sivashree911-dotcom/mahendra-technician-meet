@@ -77,6 +77,7 @@ router.post('/', requireAuth, scanLimiter, async (req, res) => {
         technician: {
           id: String(checkedIn._id),
           name: checkedIn.name,
+          companyName: checkedIn.companyName || '',
           registrationId: checkedIn.registrationId,
           area: checkedIn.area || '',
           attendanceStatus: checkedIn.attendanceStatus,
@@ -122,6 +123,7 @@ router.post('/', requireAuth, scanLimiter, async (req, res) => {
       technician: {
         id: String(existing._id),
         name: existing.name,
+        companyName: existing.companyName || '',
         registrationId: existing.registrationId,
         area: existing.area || '',
         attendanceStatus: existing.attendanceStatus,

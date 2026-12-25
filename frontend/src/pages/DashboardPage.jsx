@@ -200,8 +200,8 @@ export default function DashboardPage() {
                   type="search"
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
-                  placeholder="Search name or Reg ID..."
-                  aria-label="Search technicians by name or registration ID"
+                  placeholder="Search name, company, or Reg ID..."
+                  aria-label="Search guests by name, company, or registration ID"
                   className="w-full rounded-xl border border-slate-300 pl-9 pr-3 py-2 text-sm outline-none focus:border-brand-600 focus:ring-2 focus:ring-brand-200"
                 />
               </div>
@@ -266,7 +266,10 @@ export default function DashboardPage() {
                     return (
                       <tr key={tech.id} className="hover:bg-slate-50/80 transition">
                         <th className="px-4 py-3 font-semibold text-slate-900 whitespace-nowrap">
-                          {tech.name}
+                          <div>{tech.name}</div>
+                          {tech.companyName && (
+                            <div className="text-xs font-normal text-slate-500">{tech.companyName}</div>
+                          )}
                         </th>
                         <td
                           data-label="Reg ID"

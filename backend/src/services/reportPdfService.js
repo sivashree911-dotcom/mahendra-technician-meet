@@ -89,14 +89,15 @@ function streamAttendanceReportPdf(technicians, stats, res) {
       .text(card.value, x + 10, cardY + 25, { width: cardW - 20 });
   });
 
-  // Table Columns
+  // Table Columns (total = 523pt)
   const columns = [
-    { key: 'sno', label: '#', width: 32, align: 'center' },
-    { key: 'regId', label: 'Reg ID', width: 78, align: 'left' },
-    { key: 'name', label: 'Technician Name', width: 175, align: 'left' },
-    { key: 'status', label: 'Status', width: 75, align: 'center' },
-    { key: 'date', label: 'Check-in Date', width: 82, align: 'center' },
-    { key: 'time', label: 'Check-in Time', width: 81, align: 'center' },
+    { key: 'sno', label: '#', width: 26, align: 'center' },
+    { key: 'regId', label: 'Reg ID', width: 68, align: 'left' },
+    { key: 'name', label: 'Guest Name', width: 138, align: 'left' },
+    { key: 'company', label: 'Company', width: 96, align: 'left' },
+    { key: 'status', label: 'Status', width: 58, align: 'center' },
+    { key: 'date', label: 'Date', width: 67, align: 'center' },
+    { key: 'time', label: 'Time', width: 70, align: 'center' },
   ];
 
   const drawTableHeader = (y) => {
@@ -144,6 +145,7 @@ function streamAttendanceReportPdf(technicians, stats, res) {
         sno: String(idx + 1),
         regId: tech.registrationId,
         name: tech.name,
+        company: tech.companyName || '-',
         status: tech.attendanceStatus,
         date: isPresent ? formatCheckInDate(tech.checkInAt) : '-',
         time: isPresent ? formatCheckInTime(tech.checkInAt) : '-',
